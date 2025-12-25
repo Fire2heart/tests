@@ -10,6 +10,13 @@ class UserCreate(BaseModel):
 
 
 class UserInDB(BaseModel):
+    id: int
     username: str
     hashed_password: str
+    email: EmailStr
+
+
+class UserToShow(BaseModel):
+    id: int
+    username: str
     email: EmailStr

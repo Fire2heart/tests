@@ -1,27 +1,69 @@
 import pytest
 
 
-@pytest.mark.parametrize(
-    "username, password, expected_status, expected_response",
-    [
-        # Успешный логин
-        ("Sanya", "huypizda52", 200, {"username": "Sanya", "status": "authorized"}),
-        # Успешный логин другого пользователя
-        ("user1", "password123", 200, {"username": "user1", "status": "authorized"}),
-        # Неверный логин - неправильный пароль
-        ("Sanya", "wrongpassword", 401, {"detail": "Invalid credentials"}),
-        # Неверный логин - неправильное имя пользователя
-        ("nonexistent_user", "password123", 401, {"detail": "Invalid credentials"}),
-        # Отсутствие учетных данных (например, отсутствие заголовка Authorization)
-        (None, None, 401, {"detail": "Not authenticated"}),
-    ],
-)
-def test_login(username, password, expected_status, expected_response, client):
-    response = (
-        client.get("/login", auth=(username, password))
-        if username is not None and password is not None
-        else client.get("/login")
-    )
+@pytest.mark.asyncio
+async def test_login_good(fake_users, client):
+    user = fake_users[0]
 
-    assert response.status_code == expected_status
-    assert response.json() == expected_response
+    response = await client.get("/login", auth=(user["username"], user["password"]))
+
+    assert response.status_code == 200
+    assert response.json() == {"username": user["username"], "status": "authorized"}
+
+
+@pytest.mark.asyncio
+async def test_login_good_one_more(fake_users, client):
+    user = fake_users[1]
+
+    response = await client.get("/login", auth=(user["username"], user["password"]))
+
+    assert response.status_code == 200
+    assert response.json() == {"username": user["username"], "status": "authorized"}
+
+
+@pytest.mark.asyncio
+async def test_login_bad_password(fake_users, client):
+    user = fake_users[2]
+
+    response = await client.get("/login", auth=(user["username"], "wrongpassword"))
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid credentials"}
+
+
+@pytest.mark.asyncio
+async def test_login_bad_username(fake_users, client):
+    user = fake_users[3]
+
+    response = await client.get("/login", auth=("nonexistent_user", user["password"]))
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid credentials"}
+
+
+@pytest.mark.asyncio
+async def test_login_bad_password_none(fake_users, client):
+    user = fake_users[4]
+
+    response = await client.get("/login", auth=(user["username"], ""))
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid credentials"}
+
+
+@pytest.mark.asyncio
+async def test_login_bad_username_none(fake_users, client):
+    user = fake_users[5]
+
+    response = await client.get("/login", auth=("", user["password"]))
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Invalid credentials"}
+
+
+@pytest.mark.asyncio
+async def test_login_bad_all_none(fake_users, client):
+    response = await client.get("/login")
+
+    assert response.status_code == 401
+    assert response.json() == {"detail": "Not authenticated"}

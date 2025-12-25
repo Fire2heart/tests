@@ -1,6 +1,10 @@
+# conftest.py
+
 import pytest
+import pytest_asyncio
+import httpx
 import bcrypt
-from fastapi.testclient import TestClient
+from faker import Faker
 
 from app.main import app
 from app.db import fake_db
@@ -14,27 +18,46 @@ def get_hashed_password(password: str):
     return hashed_password
 
 
+@pytest_asyncio.fixture
+async def client():
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
+
+
 @pytest.fixture
-def client():
-    return TestClient(app)
+def faker():
+    return Faker()
+
+
+@pytest.fixture
+def fake_users(faker):
+    users = []
+    for i in range(10):
+        users.append(
+            {
+                "id": i + 1,
+                "username": faker.user_name(),
+                "password": faker.password(),
+                "email": faker.email(),
+            }
+        )
+    return users
 
 
 @pytest.fixture(autouse=True)
-def clear_db():
+def clear_db(fake_users):
     fake_db.clear()
-    fake_db.append(
-        UserInDB(
-            username="Sanya",
-            hashed_password=get_hashed_password("huypizda52"),
-            email="sanya@example.com",
+
+    for user in fake_users:
+        fake_db.append(
+            UserInDB(
+                id=user["id"],
+                username=user["username"],
+                hashed_password=get_hashed_password(user["password"]),
+                email=user["email"],
+            )
         )
-    )
-    fake_db.append(
-        UserInDB(
-            username="user1",
-            hashed_password=get_hashed_password("password123"),
-            email="sanya@example.com",
-        )
-    )
+
     yield
     fake_db.clear()

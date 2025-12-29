@@ -1,6 +1,6 @@
 # models.py
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
 
 
 class UserCreate(BaseModel):
@@ -17,6 +17,8 @@ class UserInDB(BaseModel):
 
 
 class UserToShow(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
     username: str
     email: EmailStr
